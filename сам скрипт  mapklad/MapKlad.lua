@@ -2,7 +2,7 @@
 
 script_name("MapKlad")
 
-script_version("1.5.1") -- Added samp_nick in reportSuccessfulDig() so admin.php can log nicknames; restored old imgui theme (no TableHeaderBg crash)
+script_version("1.5.2") -- Cache samp nickname for HTTP payloads so admin.php always sees it; restored old imgui theme (no TableHeaderBg crash)
 
 script_author("Beast (Fixed & Merged by AI-Assistant)")
 
@@ -10,7 +10,7 @@ script_author("Beast (Fixed & Merged by AI-Assistant)")
 
 --[[---------------------------------------------------------------------------------------
 
-                                        БЛОК ПОДКЛЮЧЕНИЯ БИБЛИОТЕК
+                                        ГЃГ‹ГЋГЉ ГЏГЋГ„ГЉГ‹ГћГ—Г…ГЌГ€Гџ ГЃГ€ГЃГ‹Г€ГЋГ’Г…ГЉ
 
 -----------------------------------------------------------------------------------------]]
 
@@ -46,7 +46,7 @@ local arizona_events_ok, acef = pcall(require, 'arizona-events')
 
 --[[---------------------------------------------------------------------------------------
 
-                                        КОНФИГУРАЦИЯ И ПЕРЕМЕННЫЕ
+                                        ГЉГЋГЌГ”Г€ГѓГ“ГђГЂГ–Г€Гџ Г€ ГЏГ…ГђГ…ГЊГ…ГЌГЌГ›Г…
 
 -----------------------------------------------------------------------------------------]]
 
@@ -92,7 +92,7 @@ local settings = {
 
     markerDrawDistance = new.int(100),
 
-    markerType = new.int(0), -- 0 = Легкие, 1 = Красивые (круги)
+    markerType = new.int(0), -- 0 = Г‹ГҐГЈГЄГЁГҐ, 1 = ГЉГ°Г Г±ГЁГўГ»ГҐ (ГЄГ°ГіГЈГЁ)
 
     markerColorNormal = new.float[4]{1.0, 1.0, 1.0, 1.0},
 
@@ -120,9 +120,9 @@ local state = {
 
     lightweightMarkersCleared = new.bool(false),
 
-    statusMessage = "Файл с точками не загружен.",
+    statusMessage = "Г”Г Г©Г« Г± ГІГ®Г·ГЄГ Г¬ГЁ Г­ГҐ Г§Г ГЈГ°ГіГ¦ГҐГ­.",
 
-    lastUpdateTime = "никогда",
+    lastUpdateTime = "Г­ГЁГЄГ®ГЈГ¤Г ",
 
     pointsCount = 0,
 
@@ -186,7 +186,9 @@ local state = {
 
     selectedLogDateIndex = -1,
 
-    selectedLogSessionIndex = -1
+    selectedLogSessionIndex = -1,
+
+    lastKnownSampNick = nil
 
 }
 
@@ -210,7 +212,7 @@ ffi.cdef[[
 
 --[[---------------------------------------------------------------------------------------
 
-                                        СИСТЕМА ШИФРОВАНИЯ И УТИЛИТЫ
+                                        Г‘Г€Г‘Г’Г…ГЊГЂ ГГ€Г”ГђГЋГ‚ГЂГЌГ€Гџ Г€ Г“Г’Г€Г‹Г€Г’Г›
 
 -----------------------------------------------------------------------------------------]]
 
@@ -426,7 +428,7 @@ end
 
 --[[---------------------------------------------------------------------------------------
 
-                        КЛАДЫ: ХЕЛПЕРЫ И ХРАНИЛИЩЕ ЛОГОВ
+                        ГЉГ‹ГЂГ„Г›: Г•Г…Г‹ГЏГ…ГђГ› Г€ Г•ГђГЂГЌГ€Г‹Г€Г™Г… Г‹ГЋГѓГЋГ‚
 
 -----------------------------------------------------------------------------------------]]
 
@@ -444,7 +446,7 @@ local function t_parse_title(title)
 
     local s = title:gsub("%s+", " "):gsub("^%s+", ""):gsub("%s+$", "")
 
-    local n, name = s:match("^(%d+)%s*[%._%-/%s]*[шШ][тТ][%.%s]*%s*(.+)$")
+    local n, name = s:match("^(%d+)%s*[%._%-/%s]*[ГёГ][ГІГ’][%.%s]*%s*(.+)$")
 
     if n and name then
 
@@ -576,7 +578,7 @@ local function t_flush_selection(reason)
 
     t_push_item(name, count)
 
-    t_chat(("Вы забрали предмет : %s %s"):format(name, count))
+    t_chat(("Г‚Г» Г§Г ГЎГ°Г Г«ГЁ ГЇГ°ГҐГ¤Г¬ГҐГІ : %s %s"):format(name, count))
 
     state.t_pendingSelect = nil
 
@@ -606,7 +608,7 @@ local function t_handle_set_active_view(payload)
 
         state.t_lastActionTime = os.clock()
 
-        -- начинаем сессию только если уже был success
+        -- Г­Г Г·ГЁГ­Г ГҐГ¬ Г±ГҐГ±Г±ГЁГѕ ГІГ®Г«ГјГЄГ® ГҐГ±Г«ГЁ ГіГ¦ГҐ ГЎГ»Г« success
 
         if (not state.t_sessionActive) and state.t_digSucceeded then
 
@@ -618,7 +620,7 @@ local function t_handle_set_active_view(payload)
 
         if state.t_rewardMenuOpen then
 
-            -- окно закрылось сейчас, но возможно откроется заново для выбора следующего предмета
+            -- Г®ГЄГ­Г® Г§Г ГЄГ°Г»Г«Г®Г±Гј Г±ГҐГ©Г·Г Г±, Г­Г® ГўГ®Г§Г¬Г®Г¦Г­Г® Г®ГІГЄГ°Г®ГҐГІГ±Гї Г§Г Г­Г®ГўГ® Г¤Г«Гї ГўГ»ГЎГ®Г°Г  Г±Г«ГҐГ¤ГіГѕГ№ГҐГЈГ® ГЇГ°ГҐГ¤Г¬ГҐГІГ 
 
             state.t_rewardMenuOpen = false
 
@@ -628,7 +630,7 @@ local function t_handle_set_active_view(payload)
 
             state.t_lastActionTime = state.t_closeTime
 
-            -- ничего не завершаем немедленно — ждём grace в main()
+            -- Г­ГЁГ·ГҐГЈГ® Г­ГҐ Г§Г ГўГҐГ°ГёГ ГҐГ¬ Г­ГҐГ¬ГҐГ¤Г«ГҐГ­Г­Г® В— Г¦Г¤ВёГ¬ grace Гў main()
 
         end
 
@@ -684,11 +686,11 @@ function checkLicense()
 
             state.license.expires = tonumber(server_data.expires) or 0
 
-            if server_data.status == 'OK' then sampAddChatMessage("{00FF00}[MapKlad]: {FFFFFF}Добро пожаловать, " .. state.license.owner .. "!", -1)
+            if server_data.status == 'OK' then sampAddChatMessage("{00FF00}[MapKlad]: {FFFFFF}Г„Г®ГЎГ°Г® ГЇГ®Г¦Г Г«Г®ГўГ ГІГј, " .. state.license.owner .. "!", -1)
 
-            elseif server_data.status == 'EXPIRED' then sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}Срок действия вашей подписки истек.", -1)
+            elseif server_data.status == 'EXPIRED' then sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}Г‘Г°Г®ГЄ Г¤ГҐГ©Г±ГІГўГЁГї ГўГ ГёГҐГ© ГЇГ®Г¤ГЇГЁГ±ГЄГЁ ГЁГ±ГІГҐГЄ.", -1)
 
-            else sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}Лицензия не найдена.", -1) end
+            else sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}Г‹ГЁГ¶ГҐГ­Г§ГЁГї Г­ГҐ Г­Г Г©Г¤ГҐГ­Г .", -1) end
 
         else state.license.status = "FAIL" end
 
@@ -716,7 +718,7 @@ end
 
 
 
--- Очистка "Лёгких" маркеров
+-- ГЋГ·ГЁГ±ГІГЄГ  "Г‹ВёГЈГЄГЁГµ" Г¬Г Г°ГЄГҐГ°Г®Гў
 
 function clearLightweightMarkers()
 
@@ -764,13 +766,13 @@ function reloadPointsState() state.finded = {}; clearAllVisuals() end
 
 function downloadAndSavePoints()
 
-    state.statusMessage = "Авторизация и загрузка точек..."
+    state.statusMessage = "ГЂГўГІГ®Г°ГЁГ§Г Г¶ГЁГї ГЁ Г§Г ГЈГ°ГіГ§ГЄГ  ГІГ®Г·ГҐГЄ..."
 
     if not state.license.key or state.license.key == "N/A" or state.license.key == "HWID-ERROR" then
 
-        state.statusMessage = "Ошибка: не удалось получить HWID."
+        state.statusMessage = "ГЋГёГЁГЎГЄГ : Г­ГҐ ГіГ¤Г Г«Г®Г±Гј ГЇГ®Г«ГіГ·ГЁГІГј HWID."
 
-        sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}Не удалось обновить точки: не определен HWID.", -1)
+        sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}ГЌГҐ ГіГ¤Г Г«Г®Г±Гј Г®ГЎГ­Г®ГўГЁГІГј ГІГ®Г·ГЄГЁ: Г­ГҐ Г®ГЇГ°ГҐГ¤ГҐГ«ГҐГ­ HWID.", -1)
 
         return
 
@@ -820,31 +822,31 @@ function downloadAndSavePoints()
 
                 jsoncfg.save(s, config.dataPath); state.points = s.data.coords; state.pointsCount = #state.points
 
-                state.statusMessage = string.format("Точки успешно обновлены (%d шт.)", state.pointsCount); state.lastUpdateTime = os.date("%H:%M:%S"); reloadPointsState()
+                state.statusMessage = string.format("Г’Г®Г·ГЄГЁ ГіГ±ГЇГҐГёГ­Г® Г®ГЎГ­Г®ГўГ«ГҐГ­Г» (%d ГёГІ.)", state.pointsCount); state.lastUpdateTime = os.date("%H:%M:%S"); reloadPointsState()
 
             else
 
-                state.statusMessage = "Ошибка: неверный формат данных от сервера."
+                state.statusMessage = "ГЋГёГЁГЎГЄГ : Г­ГҐГўГҐГ°Г­Г»Г© ГґГ®Г°Г¬Г ГІ Г¤Г Г­Г­Г»Гµ Г®ГІ Г±ГҐГ°ГўГҐГ°Г ."
 
-                sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}Не удалось распознать данные от сервера, хотя лицензия верна.", -1)
+                sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}ГЌГҐ ГіГ¤Г Г«Г®Г±Гј Г°Г Г±ГЇГ®Г§Г­Г ГІГј Г¤Г Г­Г­Г»ГҐ Г®ГІ Г±ГҐГ°ГўГҐГ°Г , ГµГ®ГІГї Г«ГЁГ¶ГҐГ­Г§ГЁГї ГўГҐГ°Г­Г .", -1)
 
             end
 
         elseif response.status_code == 403 then
 
-            state.statusMessage = "Ошибка: Доступ запрещен (лицензия недействительна)."
+            state.statusMessage = "ГЋГёГЁГЎГЄГ : Г„Г®Г±ГІГіГЇ Г§Г ГЇГ°ГҐГ№ГҐГ­ (Г«ГЁГ¶ГҐГ­Г§ГЁГї Г­ГҐГ¤ГҐГ©Г±ГІГўГЁГІГҐГ«ГјГ­Г )."
 
-            sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}Не удалось обновить точки: ваша лицензия не найдена или истекла.", -1)
+            sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}ГЌГҐ ГіГ¤Г Г«Г®Г±Гј Г®ГЎГ­Г®ГўГЁГІГј ГІГ®Г·ГЄГЁ: ГўГ ГёГ  Г«ГЁГ¶ГҐГ­Г§ГЁГї Г­ГҐ Г­Г Г©Г¤ГҐГ­Г  ГЁГ«ГЁ ГЁГ±ГІГҐГЄГ«Г .", -1)
 
         else
 
-            state.statusMessage = string.format("Ошибка сервера: %d.", response.status_code)
+            state.statusMessage = string.format("ГЋГёГЁГЎГЄГ  Г±ГҐГ°ГўГҐГ°Г : %d.", response.status_code)
 
         end
 
     end, function(err)
 
-        state.statusMessage = "Ошибка: не удалось подключиться."
+        state.statusMessage = "ГЋГёГЁГЎГЄГ : Г­ГҐ ГіГ¤Г Г«Г®Г±Гј ГЇГ®Г¤ГЄГ«ГѕГ·ГЁГІГјГ±Гї."
 
     end)
 
@@ -880,25 +882,25 @@ function uploadNewPoint(newPointCoords, refineTargetCoords)
 
                 if res_data.status == 'success' then
 
-                    -- success тихо
+                    -- success ГІГЁГµГ®
 
                 else
 
-                    local err_msg = res_data.message or "неизвестная ошибка"
+                    local err_msg = res_data.message or "Г­ГҐГЁГ§ГўГҐГ±ГІГ­Г Гї Г®ГёГЁГЎГЄГ "
 
-                    sampAddChatMessage(string.format("{FF4500}[MapKlad]: {FFFFFF}Ошибка от сервера: %s", err_msg),-1)
+                    sampAddChatMessage(string.format("{FF4500}[MapKlad]: {FFFFFF}ГЋГёГЁГЎГЄГ  Г®ГІ Г±ГҐГ°ГўГҐГ°Г : %s", err_msg),-1)
 
                 end
 
             else
 
-                sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}Критическая ошибка: неверный формат ответа.", -1)
+                sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}ГЉГ°ГЁГІГЁГ·ГҐГ±ГЄГ Гї Г®ГёГЁГЎГЄГ : Г­ГҐГўГҐГ°Г­Г»Г© ГґГ®Г°Г¬Г ГІ Г®ГІГўГҐГІГ .", -1)
 
             end
 
         else
 
-            sampAddChatMessage(string.format("{FF4500}[MapKlad]: {FFFFFF}Ошибка отправки данных (код: %d).", response.status_code),-1)
+            sampAddChatMessage(string.format("{FF4500}[MapKlad]: {FFFFFF}ГЋГёГЁГЎГЄГ  Г®ГІГЇГ°Г ГўГЄГЁ Г¤Г Г­Г­Г»Гµ (ГЄГ®Г¤: %d).", response.status_code),-1)
 
         end
 
@@ -906,7 +908,7 @@ function uploadNewPoint(newPointCoords, refineTargetCoords)
 
     function(err)
 
-        sampAddChatMessage(string.format("{FF4500}[MapKlad]: {FFFFFF}Ошибка сети при отправке точки: %s", tostring(err)),-1)
+        sampAddChatMessage(string.format("{FF4500}[MapKlad]: {FFFFFF}ГЋГёГЁГЎГЄГ  Г±ГҐГІГЁ ГЇГ°ГЁ Г®ГІГЇГ°Г ГўГЄГҐ ГІГ®Г·ГЄГЁ: %s", tostring(err)),-1)
 
     end)
 
@@ -914,7 +916,7 @@ end
 
 
 
--- ОТПРАВКА УСПЕШНОГО КЛАДА НА СЕРВЕР (с ником, чтобы в admin.php показывался игрок)
+-- ГЋГ’ГЏГђГЂГ‚ГЉГЂ Г“Г‘ГЏГ…ГГЌГЋГѓГЋ ГЉГ‹ГЂГ„ГЂ ГЌГЂ Г‘Г…ГђГ‚Г…Гђ (Г± Г­ГЁГЄГ®Г¬, Г·ГІГ®ГЎГ» Гў admin.php ГЇГ®ГЄГ Г§Г»ГўГ Г«Г±Гї ГЁГЈГ°Г®ГЄ)
 
 function reportSuccessfulDig(point)
 
@@ -924,7 +926,7 @@ function reportSuccessfulDig(point)
 
 
 
-    -- Локальная анти-дедупликация (10 минут) по HWID+коорд+дата
+    -- Г‹Г®ГЄГ Г«ГјГ­Г Гї Г Г­ГІГЁ-Г¤ГҐГ¤ГіГЇГ«ГЁГЄГ Г¶ГЁГї (10 Г¬ГЁГ­ГіГІ) ГЇГ® HWID+ГЄГ®Г®Г°Г¤+Г¤Г ГІГ 
 
     state._recentReports = state._recentReports or {}
 
@@ -962,7 +964,7 @@ function reportSuccessfulDig(point)
 
         event_ts = os.time(),
 
-        samp_nick = getSampNicknameSafe() -- <- ВАЖНО: Ник игрока уходит на сервер
+        samp_nick = getSampNicknameSafe() -- <- Г‚ГЂГ†ГЌГЋ: ГЌГЁГЄ ГЁГЈГ°Г®ГЄГ  ГіГµГ®Г¤ГЁГІ Г­Г  Г±ГҐГ°ГўГҐГ°
 
     }
 
@@ -996,7 +998,7 @@ function cmd_addTestPoint()
 
     if not settings.enabled[0] or state.license.status ~= "OK" then
 
-        sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}Скрипт выключен или лицензия неактивна.", -1)
+        sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}Г‘ГЄГ°ГЁГЇГІ ГўГ»ГЄГ«ГѕГ·ГҐГ­ ГЁГ«ГЁ Г«ГЁГ¶ГҐГ­Г§ГЁГї Г­ГҐГ ГЄГІГЁГўГ­Г .", -1)
 
         return
 
@@ -1006,7 +1008,7 @@ function cmd_addTestPoint()
 
     local pX, pY, pZ = getCharCoordinates(PLAYER_PED)
 
-    sampAddChatMessage(string.format("{00FF00}[MapKlad]: {FFFFFF}ТЕСТ: Отправка координат (X:%.2f, Y:%.2f, Z:%.2f) на сервер...", pX, pY, pZ), -1)
+    sampAddChatMessage(string.format("{00FF00}[MapKlad]: {FFFFFF}Г’Г…Г‘Г’: ГЋГІГЇГ°Г ГўГЄГ  ГЄГ®Г®Г°Г¤ГЁГ­Г ГІ (X:%.2f, Y:%.2f, Z:%.2f) Г­Г  Г±ГҐГ°ГўГҐГ°...", pX, pY, pZ), -1)
 
     uploadNewPoint({ X = pX, Y = pY, Z = pZ }, nil)
 
@@ -1084,7 +1086,7 @@ function loadScriptData()
 
     local lD = jsoncfg.load(config.dataPath)
 
-    if not lD or not lD.settings or not lD.data then sampAddChatMessage("{FFFF00}[MapKlad]: {FFFFFF}Файл данных поврежден, создаю новый.", -1); jsoncfg.save({settings=defaultSettings, data={coords={}}}, config.dataPath); lD = {settings=defaultSettings, data={coords={}}} end
+    if not lD or not lD.settings or not lD.data then sampAddChatMessage("{FFFF00}[MapKlad]: {FFFFFF}Г”Г Г©Г« Г¤Г Г­Г­Г»Гµ ГЇГ®ГўГ°ГҐГ¦Г¤ГҐГ­, Г±Г®Г§Г¤Г Гѕ Г­Г®ГўГ»Г©.", -1); jsoncfg.save({settings=defaultSettings, data={coords={}}}, config.dataPath); lD = {settings=defaultSettings, data={coords={}}} end
 
     for k, v in pairs(defaultSettings) do if lD.settings[k] == nil then lD.settings[k] = v end end
 
@@ -1106,7 +1108,7 @@ function loadScriptData()
 
     
 
-    state.points = lD.data.coords or {}; state.pointsCount = #state.points; state.statusMessage = string.format("Загружено: %d точек", state.pointsCount)
+    state.points = lD.data.coords or {}; state.pointsCount = #state.points; state.statusMessage = string.format("Г‡Г ГЈГ°ГіГ¦ГҐГ­Г®: %d ГІГ®Г·ГҐГЄ", state.pointsCount)
 
     if not doesFileExist(config.blacklistPath) then jsoncfg.save({}, config.blacklistPath) end; state.blacklist = jsoncfg.load(config.blacklistPath) or {}
 
@@ -1116,7 +1118,7 @@ end
 
 --[[---------------------------------------------------------------------------------------
 
-                                        ФУНКЦИИ РИСОВАНИЯ
+                                        Г”Г“ГЌГЉГ–Г€Г€ ГђГ€Г‘ГЋГ‚ГЂГЌГ€Гџ
 
 -----------------------------------------------------------------------------------------]]
 
@@ -1140,11 +1142,11 @@ end
 
 --[[---------------------------------------------------------------------------------------
 
-                                        UI И ИНТЕРФЕЙС
+                                        UI Г€ Г€ГЌГ’Г…ГђГ”Г…Г‰Г‘
 
 -----------------------------------------------------------------------------------------]]
 
--- ВОЗВРАЩЕНА СТАРАЯ ТЕМА (БЕЗ ImGuiCol_TableHeaderBg и т.д.)
+-- Г‚ГЋГ‡Г‚ГђГЂГ™Г…ГЌГЂ Г‘Г’ГЂГђГЂГџ Г’Г…ГЊГЂ (ГЃГ…Г‡ ImGuiCol_TableHeaderBg ГЁ ГІ.Г¤.)
 
 function imgui.DarkTheme() 
 
@@ -1328,11 +1330,11 @@ function()
 
         imgui.Begin("##Update", false, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoMove + imgui.WindowFlags.NoTitleBar)
 
-        imgui.SetCursorPosY(20); local title = u8"Доступно обновление!"; imgui.SetCursorPosX(size.x/2 - imgui.CalcTextSize(title).x/2); imgui.TextColored(imgui.ImVec4(1, 0.84, 0, 1), title)
+        imgui.SetCursorPosY(20); local title = u8"Г„Г®Г±ГІГіГЇГ­Г® Г®ГЎГ­Г®ГўГ«ГҐГ­ГЁГҐ!"; imgui.SetCursorPosX(size.x/2 - imgui.CalcTextSize(title).x/2); imgui.TextColored(imgui.ImVec4(1, 0.84, 0, 1), title)
 
-        imgui.Separator(); imgui.SetCursorPosY(imgui.GetCursorPosY() + 15); imgui.TextWrapped(u8(string.format("Ваша версия скрипта (%s) устарела. Пожалуйста, обновитесь до актуальной версии (%s).", thisScript().version, state.latestVersion)))
+        imgui.Separator(); imgui.SetCursorPosY(imgui.GetCursorPosY() + 15); imgui.TextWrapped(u8(string.format("Г‚Г ГёГ  ГўГҐГ°Г±ГЁГї Г±ГЄГ°ГЁГЇГІГ  (%s) ГіГ±ГІГ Г°ГҐГ«Г . ГЏГ®Г¦Г Г«ГіГ©Г±ГІГ , Г®ГЎГ­Г®ГўГЁГІГҐГ±Гј Г¤Г® Г ГЄГІГіГ Г«ГјГ­Г®Г© ГўГҐГ°Г±ГЁГЁ (%s).", thisScript().version, state.latestVersion)))
 
-        imgui.SetCursorPosY(imgui.GetCursorPosY() + 15); imgui.TextWrapped(u8"Для этого перейдите в Discord-канал проекта и скачайте новую версию в разделе #update.")
+        imgui.SetCursorPosY(imgui.GetCursorPosY() + 15); imgui.TextWrapped(u8"Г„Г«Гї ГЅГІГ®ГЈГ® ГЇГҐГ°ГҐГ©Г¤ГЁГІГҐ Гў Discord-ГЄГ Г­Г Г« ГЇГ°Г®ГҐГЄГІГ  ГЁ Г±ГЄГ Г·Г Г©ГІГҐ Г­Г®ГўГіГѕ ГўГҐГ°Г±ГЁГѕ Гў Г°Г Г§Г¤ГҐГ«ГҐ #update.")
 
         imgui.End()
 
@@ -1348,15 +1350,15 @@ function()
 
         imgui.Begin("##Subscription", false, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoMove + imgui.WindowFlags.NoTitleBar)
 
-        imgui.SetCursorPosY(20); local title_text = u8("Лицензия не активирована"); imgui.SetCursorPosX(size.x/2 - imgui.CalcTextSize(title_text).x/2); imgui.TextColored(imgui.ImVec4(1, 0.2, 0.2, 1), title_text)
+        imgui.SetCursorPosY(20); local title_text = u8("Г‹ГЁГ¶ГҐГ­Г§ГЁГї Г­ГҐ Г ГЄГІГЁГўГЁГ°Г®ГўГ Г­Г "); imgui.SetCursorPosX(size.x/2 - imgui.CalcTextSize(title_text).x/2); imgui.TextColored(imgui.ImVec4(1, 0.2, 0.2, 1), title_text)
 
-        imgui.Separator(); imgui.SetCursorPosY(imgui.GetCursorPosY() + 15); imgui.TextWrapped(u8("Для активации скрипта, пожалуйста, скопируйте ваш ключ (HWID), нажав на кнопку ниже, и отправьте его разработчику."))
+        imgui.Separator(); imgui.SetCursorPosY(imgui.GetCursorPosY() + 15); imgui.TextWrapped(u8("Г„Г«Гї Г ГЄГІГЁГўГ Г¶ГЁГЁ Г±ГЄГ°ГЁГЇГІГ , ГЇГ®Г¦Г Г«ГіГ©Г±ГІГ , Г±ГЄГ®ГЇГЁГ°ГіГ©ГІГҐ ГўГ Гё ГЄГ«ГѕГ· (HWID), Г­Г Г¦Г Гў Г­Г  ГЄГ­Г®ГЇГЄГі Г­ГЁГ¦ГҐ, ГЁ Г®ГІГЇГ°Г ГўГјГІГҐ ГҐГЈГ® Г°Г Г§Г°Г ГЎГ®ГІГ·ГЁГЄГі."))
 
         imgui.PushStyleColor(imgui.Col.Button,imgui.ImVec4(0.2,0.2,0.2,1.0));imgui.PushStyleColor(imgui.Col.ButtonHovered,imgui.ImVec4(0.3,0.3,0.3,1.0));imgui.PushStyleColor(imgui.Col.ButtonActive,imgui.ImVec4(0.35,0.35,0.35,1.0))
 
-        imgui.SetCursorPosY(imgui.GetCursorPosY() + 20); imgui.Text(u8"Ваш ключ (HWID):")
+        imgui.SetCursorPosY(imgui.GetCursorPosY() + 20); imgui.Text(u8"Г‚Г Гё ГЄГ«ГѕГ· (HWID):")
 
-        if imgui.Button(u8(state.license.key), imgui.ImVec2(-1, 30)) then setClipboardText(state.license.key); sampAddChatMessage("{FFFF00}[MapKlad]: {FFFFFF}Ключ скопирован в буфер обмена.", -1) end
+        if imgui.Button(u8(state.license.key), imgui.ImVec2(-1, 30)) then setClipboardText(state.license.key); sampAddChatMessage("{FFFF00}[MapKlad]: {FFFFFF}ГЉГ«ГѕГ· Г±ГЄГ®ГЇГЁГ°Г®ГўГ Г­ Гў ГЎГіГґГҐГ° Г®ГЎГ¬ГҐГ­Г .", -1) end
 
         imgui.PopStyleColor(3); imgui.End()
 
@@ -1372,17 +1374,17 @@ function()
 
         imgui.Begin("##Subscription", false, imgui.WindowFlags.NoCollapse + imgui.WindowFlags.NoResize + imgui.WindowFlags.NoMove + imgui.WindowFlags.NoTitleBar)
 
-        imgui.SetCursorPosY(20); local title_text = u8("Подписка истекла"); imgui.SetCursorPosX(size.x/2 - imgui.CalcTextSize(title_text).x/2); imgui.TextColored(imgui.ImVec4(1, 0.2, 0.2, 1), title_text)
+        imgui.SetCursorPosY(20); local title_text = u8("ГЏГ®Г¤ГЇГЁГ±ГЄГ  ГЁГ±ГІГҐГЄГ«Г "); imgui.SetCursorPosX(size.x/2 - imgui.CalcTextSize(title_text).x/2); imgui.TextColored(imgui.ImVec4(1, 0.2, 0.2, 1), title_text)
 
-        imgui.Separator(); imgui.SetCursorPosY(imgui.GetCursorPosY() + 15); imgui.TextWrapped(u8("Срок действия вашей подписки закончился."))
+        imgui.Separator(); imgui.SetCursorPosY(imgui.GetCursorPosY() + 15); imgui.TextWrapped(u8("Г‘Г°Г®ГЄ Г¤ГҐГ©Г±ГІГўГЁГї ГўГ ГёГҐГ© ГЇГ®Г¤ГЇГЁГ±ГЄГЁ Г§Г ГЄГ®Г­Г·ГЁГ«Г±Гї."))
 
-        imgui.TextWrapped(u8("Для продления, пожалуйста, свяжитесь с разработчиком."))
+        imgui.TextWrapped(u8("Г„Г«Гї ГЇГ°Г®Г¤Г«ГҐГ­ГЁГї, ГЇГ®Г¦Г Г«ГіГ©Г±ГІГ , Г±ГўГїГ¦ГЁГІГҐГ±Гј Г± Г°Г Г§Г°Г ГЎГ®ГІГ·ГЁГЄГ®Г¬."))
 
         imgui.PushStyleColor(imgui.Col.Button,imgui.ImVec4(0.2,0.2,0.2,1.0));imgui.PushStyleColor(imgui.Col.ButtonHovered,imgui.ImVec4(0.3,0.3,0.3,1.0));imgui.PushStyleColor(imgui.Col.ButtonActive,imgui.ImVec4(0.35,0.35,0.35,1.0))
 
-        imgui.SetCursorPosY(imgui.GetCursorPosY() + 20); imgui.Text(u8"Ваш ключ (HWID):")
+        imgui.SetCursorPosY(imgui.GetCursorPosY() + 20); imgui.Text(u8"Г‚Г Гё ГЄГ«ГѕГ· (HWID):")
 
-        if imgui.Button(u8(state.license.key), imgui.ImVec2(-1, 30)) then setClipboardText(state.license.key); sampAddChatMessage("{FFFF00}[MapKlad]: {FFFFFF}Ключ скопирован в буфер обмена.", -1) end
+        if imgui.Button(u8(state.license.key), imgui.ImVec2(-1, 30)) then setClipboardText(state.license.key); sampAddChatMessage("{FFFF00}[MapKlad]: {FFFFFF}ГЉГ«ГѕГ· Г±ГЄГ®ГЇГЁГ°Г®ГўГ Г­ Гў ГЎГіГґГҐГ° Г®ГЎГ¬ГҐГ­Г .", -1) end
 
         imgui.PopStyleColor(3); imgui.End()
 
@@ -1404,19 +1406,19 @@ function()
 
 
 
-    if imgui.Button(u8"Настройки", imgui.ImVec2(160, 25)) then state.activeTab = 1 end
+    if imgui.Button(u8"ГЌГ Г±ГІГ°Г®Г©ГЄГЁ", imgui.ImVec2(160, 25)) then state.activeTab = 1 end
 
     imgui.SameLine(0, 5)
 
-    if imgui.Button(u8"3D Маркеры", imgui.ImVec2(160, 25)) then state.activeTab = 2 end
+    if imgui.Button(u8"3D ГЊГ Г°ГЄГҐГ°Г»", imgui.ImVec2(160, 25)) then state.activeTab = 2 end
 
     imgui.SameLine(0, 5)
 
-    if imgui.Button(u8"Точки", imgui.ImVec2(160, 25)) then state.activeTab = 3 end
+    if imgui.Button(u8"Г’Г®Г·ГЄГЁ", imgui.ImVec2(160, 25)) then state.activeTab = 3 end
 
     imgui.SameLine(0, 5)
 
-    if imgui.Button(u8"Логи кладов", imgui.ImVec2(160, 25)) then state.activeTab = 4 end
+    if imgui.Button(u8"Г‹Г®ГЈГЁ ГЄГ«Г Г¤Г®Гў", imgui.ImVec2(160, 25)) then state.activeTab = 4 end
 
     imgui.Separator()
 
@@ -1424,39 +1426,39 @@ function()
 
     if state.activeTab == 1 then
 
-        imgui.Checkbox(u8"Включить скрипт", settings.enabled); imgui.SameLine(); imgui.TextQuestion(u8"Включает/выключает функционал скрипта.")
+        imgui.Checkbox(u8"Г‚ГЄГ«ГѕГ·ГЁГІГј Г±ГЄГ°ГЁГЇГІ", settings.enabled); imgui.SameLine(); imgui.TextQuestion(u8"Г‚ГЄГ«ГѕГ·Г ГҐГІ/ГўГ»ГЄГ«ГѕГ·Г ГҐГІ ГґГіГ­ГЄГ¶ГЁГ®Г­Г Г« Г±ГЄГ°ГЁГЇГІГ .")
 
-        if imgui.Checkbox(u8"Только в пределах зоны", settings.zoneOnly) then reloadPointsState() end; imgui.SameLine(); imgui.TextQuestion(u8"Отображать точки только в зоне карты кладов.")
+        if imgui.Checkbox(u8"Г’Г®Г«ГјГЄГ® Гў ГЇГ°ГҐГ¤ГҐГ«Г Гµ Г§Г®Г­Г»", settings.zoneOnly) then reloadPointsState() end; imgui.SameLine(); imgui.TextQuestion(u8"ГЋГІГ®ГЎГ°Г Г¦Г ГІГј ГІГ®Г·ГЄГЁ ГІГ®Г«ГјГЄГ® Гў Г§Г®Г­ГҐ ГЄГ Г°ГІГ» ГЄГ«Г Г¤Г®Гў.")
 
-        imgui.Checkbox(u8"Убрать мигающую зону", settings.removeFlickerZone); imgui.SameLine(); imgui.TextQuestion(u8"Скрывает визуальное отображение минутной зоны от карты кладов.")
+        imgui.Checkbox(u8"Г“ГЎГ°Г ГІГј Г¬ГЁГЈГ ГѕГ№ГіГѕ Г§Г®Г­Гі", settings.removeFlickerZone); imgui.SameLine(); imgui.TextQuestion(u8"Г‘ГЄГ°Г»ГўГ ГҐГІ ГўГЁГ§ГіГ Г«ГјГ­Г®ГҐ Г®ГІГ®ГЎГ°Г Г¦ГҐГ­ГЁГҐ Г¬ГЁГ­ГіГІГ­Г®Г© Г§Г®Г­Г» Г®ГІ ГЄГ Г°ГІГ» ГЄГ«Г Г¤Г®Гў.")
 
         imgui.Separator()
 
-        imgui.Text(u8"Радиус отображения точек"); imgui.PushItemWidth(-3); imgui.SliderInt("##draw_dist", settings.drawDistance, 0, 1500); imgui.PopItemWidth()
+        imgui.Text(u8"ГђГ Г¤ГЁГіГ± Г®ГІГ®ГЎГ°Г Г¦ГҐГ­ГЁГї ГІГ®Г·ГҐГЄ"); imgui.PushItemWidth(-3); imgui.SliderInt("##draw_dist", settings.drawDistance, 0, 1500); imgui.PopItemWidth()
 
-        imgui.Text(u8"Радиус проверки точек"); imgui.PushItemWidth(-1); imgui.SliderInt("##check_dist", settings.checkDistance, 0, 50); imgui.PopItemWidth()
+        imgui.Text(u8"ГђГ Г¤ГЁГіГ± ГЇГ°Г®ГўГҐГ°ГЄГЁ ГІГ®Г·ГҐГЄ"); imgui.PushItemWidth(-1); imgui.SliderInt("##check_dist", settings.checkDistance, 0, 50); imgui.PopItemWidth()
 
-        imgui.Text(u8"Иконка на карте (1-63)"); imgui.PushItemWidth(-1); imgui.SliderInt("##blip_icon", settings.blipIcon, 1, 63); imgui.PopItemWidth()
+        imgui.Text(u8"Г€ГЄГ®Г­ГЄГ  Г­Г  ГЄГ Г°ГІГҐ (1-63)"); imgui.PushItemWidth(-1); imgui.SliderInt("##blip_icon", settings.blipIcon, 1, 63); imgui.PopItemWidth()
 
-        imgui.Separator(); if imgui.Button(u8"Скачать/Обновить точки", imgui.ImVec2(-1, 30)) then downloadAndSavePoints() end
+        imgui.Separator(); if imgui.Button(u8"Г‘ГЄГ Г·Г ГІГј/ГЋГЎГ­Г®ГўГЁГІГј ГІГ®Г·ГЄГЁ", imgui.ImVec2(-1, 30)) then downloadAndSavePoints() end
 
-        imgui.Text(u8("Статус: "..tostring(state.statusMessage))); imgui.Text(u8("Обновлено: "..tostring(state.lastUpdateTime)))
+        imgui.Text(u8("Г‘ГІГ ГІГіГ±: "..tostring(state.statusMessage))); imgui.Text(u8("ГЋГЎГ­Г®ГўГ«ГҐГ­Г®: "..tostring(state.lastUpdateTime)))
 
-        imgui.Separator(); imgui.Text(u8"Подписка:"); imgui.SameLine()
+        imgui.Separator(); imgui.Text(u8"ГЏГ®Г¤ГЇГЁГ±ГЄГ :"); imgui.SameLine()
 
-        if state.license.expires == 0 then imgui.TextColored(imgui.ImVec4(0, 1, 0.5, 1), u8("Навсегда (Владелец: "..state.license.owner..")"))
+        if state.license.expires == 0 then imgui.TextColored(imgui.ImVec4(0, 1, 0.5, 1), u8("ГЌГ ГўГ±ГҐГЈГ¤Г  (Г‚Г«Г Г¤ГҐГ«ГҐГ¶: "..state.license.owner..")"))
 
-        else imgui.TextColored(imgui.ImVec4(0, 1, 0.5, 1), u8("Активна до: "..os.date("%d.%m.%Y %H:%M", state.license.expires).." (Владелец: "..state.license.owner..")")) end
+        else imgui.TextColored(imgui.ImVec4(0, 1, 0.5, 1), u8("ГЂГЄГІГЁГўГ­Г  Г¤Г®: "..os.date("%d.%m.%Y %H:%M", state.license.expires).." (Г‚Г«Г Г¤ГҐГ«ГҐГ¶: "..state.license.owner..")")) end
 
     
 
     elseif state.activeTab == 2 then
 
-        -- 3D МАРКЕРЫ
+        -- 3D ГЊГЂГђГЉГ…ГђГ›
 
-        imgui.Checkbox(u8"Включить 3D маркеры", settings.markers3D); 
+        imgui.Checkbox(u8"Г‚ГЄГ«ГѕГ·ГЁГІГј 3D Г¬Г Г°ГЄГҐГ°Г»", settings.markers3D); 
 
-        imgui.SameLine(); imgui.TextQuestion(u8"Отображать 3D маркеры над точками кладов.")
+        imgui.SameLine(); imgui.TextQuestion(u8"ГЋГІГ®ГЎГ°Г Г¦Г ГІГј 3D Г¬Г Г°ГЄГҐГ°Г» Г­Г Г¤ ГІГ®Г·ГЄГ Г¬ГЁ ГЄГ«Г Г¤Г®Гў.")
 
 
 
@@ -1464,15 +1466,15 @@ function()
 
             imgui.Separator()
 
-            imgui.Text(u8"Тип маркеров:")
+            imgui.Text(u8"Г’ГЁГЇ Г¬Г Г°ГЄГҐГ°Г®Гў:")
 
             
 
-            -- FIX: Combo не крашит, массив const char* вместо строки
+            -- FIX: Combo Г­ГҐ ГЄГ°Г ГёГЁГІ, Г¬Г Г±Г±ГЁГў const char* ГўГ¬ГҐГ±ГІГ® Г±ГІГ°Г®ГЄГЁ
 
             local oldMarkerType = settings.markerType[0]
 
-            local markerTypeItems = { u8'Легкие (стандартные)', u8'Красивые (круги)' }
+            local markerTypeItems = { u8'Г‹ГҐГЈГЄГЁГҐ (Г±ГІГ Г­Г¤Г Г°ГІГ­Г»ГҐ)', u8'ГЉГ°Г Г±ГЁГўГ»ГҐ (ГЄГ°ГіГЈГЁ)' }
 
             local itemsArr = new['const char*'][#markerTypeItems]()
 
@@ -1490,7 +1492,7 @@ function()
 
                 elseif oldMarkerType == 1 and settings.markerType[0] == 0 then
 
-                    -- переход обратно на легкие
+                    -- ГЇГҐГ°ГҐГµГ®Г¤ Г®ГЎГ°Г ГІГ­Г® Г­Г  Г«ГҐГЈГЄГЁГҐ
 
                 end
 
@@ -1502,17 +1504,17 @@ function()
 
             imgui.SameLine()
 
-            imgui.TextQuestion(u8"Легкие — стандартные маркеры SA-MP (треугольники), почти не влияют на FPS.\nКрасивые — рисуемые 3D-круги, могут снижать FPS.")
+            imgui.TextQuestion(u8"Г‹ГҐГЈГЄГЁГҐ В— Г±ГІГ Г­Г¤Г Г°ГІГ­Г»ГҐ Г¬Г Г°ГЄГҐГ°Г» SA-MP (ГІГ°ГҐГіГЈГ®Г«ГјГ­ГЁГЄГЁ), ГЇГ®Г·ГІГЁ Г­ГҐ ГўГ«ГЁГїГѕГІ Г­Г  FPS.\nГЉГ°Г Г±ГЁГўГ»ГҐ В— Г°ГЁГ±ГіГҐГ¬Г»ГҐ 3D-ГЄГ°ГіГЈГЁ, Г¬Г®ГЈГіГІ Г±Г­ГЁГ¦Г ГІГј FPS.")
 
             
 
             imgui.Separator()
 
-            imgui.Text(u8"Общие настройки маркеров:")
+            imgui.Text(u8"ГЋГЎГ№ГЁГҐ Г­Г Г±ГІГ°Г®Г©ГЄГЁ Г¬Г Г°ГЄГҐГ°Г®Гў:")
 
             imgui.PushItemWidth(-200)
 
-            imgui.SliderInt(u8"Дистанция отрисовки (м)", settings.markerDrawDistance, 30, 300)
+            imgui.SliderInt(u8"Г„ГЁГ±ГІГ Г­Г¶ГЁГї Г®ГІГ°ГЁГ±Г®ГўГЄГЁ (Г¬)", settings.markerDrawDistance, 30, 300)
 
             imgui.PopItemWidth()
 
@@ -1522,19 +1524,19 @@ function()
 
                 imgui.Separator()
 
-                imgui.Text(u8"Настройки 'Красивых' маркеров:")
+                imgui.Text(u8"ГЌГ Г±ГІГ°Г®Г©ГЄГЁ 'ГЉГ°Г Г±ГЁГўГ»Гµ' Г¬Г Г°ГЄГҐГ°Г®Гў:")
 
                 imgui.PushItemWidth(-200)
 
-                imgui.SliderFloat(u8"Радиус маркера", settings.markerRadius, 0.5, 5.0, "%.1f")
+                imgui.SliderFloat(u8"ГђГ Г¤ГЁГіГ± Г¬Г Г°ГЄГҐГ°Г ", settings.markerRadius, 0.5, 5.0, "%.1f")
 
                 imgui.PopItemWidth()
 
-                imgui.Text(u8"Цвет обычной точки:")
+                imgui.Text(u8"Г–ГўГҐГІ Г®ГЎГ»Г·Г­Г®Г© ГІГ®Г·ГЄГЁ:")
 
                 imgui.ColorEdit4(u8"##markercolor_normal", settings.markerColorNormal)
 
-                imgui.Text(u8"Цвет проверенной точки:")
+                imgui.Text(u8"Г–ГўГҐГІ ГЇГ°Г®ГўГҐГ°ГҐГ­Г­Г®Г© ГІГ®Г·ГЄГЁ:")
 
                 imgui.ColorEdit4(u8"##markercolor_checked", settings.markerColorChecked)
 
@@ -1598,7 +1600,7 @@ function()
 
         imgui.BeginGroup()
 
-        imgui.Text(u8"Сессии:")
+        imgui.Text(u8"Г‘ГҐГ±Г±ГЁГЁ:")
 
         imgui.Separator()
 
@@ -1622,7 +1624,7 @@ function()
 
             imgui.BeginChild("Sessions", imgui.ImVec2(390, 330), true)
 
-            -- Нумерация "Клад №N" по порядку находок за день
+            -- ГЌГіГ¬ГҐГ°Г Г¶ГЁГї "ГЉГ«Г Г¤ В№N" ГЇГ® ГЇГ®Г°ГїГ¤ГЄГі Г­Г ГµГ®Г¤Г®ГЄ Г§Г  Г¤ГҐГ­Гј
 
             local num_map = {}
 
@@ -1650,7 +1652,7 @@ function()
 
                 local num = num_map[gi] or 0
 
-                local head = string.format("[%s] Клад №%d", e.time or "??:??:??", num)
+                local head = string.format("[%s] ГЉГ«Г Г¤ В№%d", e.time or "??:??:??", num)
 
                 if imgui.CollapsingHeader(u8(head)) then
 
@@ -1668,11 +1670,11 @@ function()
 
         else
 
-            imgui.Text(u8"Выберите дату слева")
+            imgui.Text(u8"Г‚Г»ГЎГҐГ°ГЁГІГҐ Г¤Г ГІГі Г±Г«ГҐГўГ ")
 
         end
 
-        -- Итог по выбранной дате
+        -- Г€ГІГ®ГЈ ГЇГ® ГўГ»ГЎГ°Г Г­Г­Г®Г© Г¤Г ГІГҐ
 
         if state.selectedLogDateIndex ~= -1 and dates[state.selectedLogDateIndex] then
 
@@ -1682,15 +1684,15 @@ function()
 
             imgui.Separator()
 
-            imgui.Text(u8"Итоги за дату:")
+            imgui.Text(u8"Г€ГІГ®ГЈГЁ Г§Г  Г¤Г ГІГі:")
 
             imgui.BeginChild("Summary", imgui.ImVec2(390, 70), true)
 
             imgui.Columns(2, "sumcols", false)
 
-            imgui.Text(u8"Дата"); imgui.NextColumn(); imgui.Text(u8(d)); imgui.NextColumn()
+            imgui.Text(u8"Г„Г ГІГ "); imgui.NextColumn(); imgui.Text(u8(d)); imgui.NextColumn()
 
-            imgui.Text(u8"Кладов выкопано"); imgui.NextColumn(); imgui.Text(u8(tostring(total))); imgui.NextColumn()
+            imgui.Text(u8"ГЉГ«Г Г¤Г®Гў ГўГ»ГЄГ®ГЇГ Г­Г®"); imgui.NextColumn(); imgui.Text(u8(tostring(total))); imgui.NextColumn()
 
             imgui.Columns(1)
 
@@ -1704,7 +1706,7 @@ function()
 
         imgui.Separator()
 
-        if imgui.Button(u8"Очистить логи", imgui.ImVec2(180, 28)) then
+        if imgui.Button(u8"ГЋГ·ГЁГ±ГІГЁГІГј Г«Г®ГЈГЁ", imgui.ImVec2(180, 28)) then
 
             state.treasureLogs = {}
 
@@ -1714,7 +1716,7 @@ function()
 
             state.selectedLogSessionIndex = -1
 
-            sampAddChatMessage("{9ECFFF}[Treasure]{FFFFFF}: Логи очищены.", -1)
+            sampAddChatMessage("{9ECFFF}[Treasure]{FFFFFF}: Г‹Г®ГЈГЁ Г®Г·ГЁГ№ГҐГ­Г».", -1)
 
         end
 
@@ -1744,7 +1746,7 @@ function()
 
             local is_selected = (state.selectedPointIndex == item.index); 
 
-            if imgui.Selectable(u8("Точка №" .. item.index), is_selected) then state.selectedPointIndex = item.index end; 
+            if imgui.Selectable(u8("Г’Г®Г·ГЄГ  В№" .. item.index), is_selected) then state.selectedPointIndex = item.index end; 
 
             if is_selected then imgui.SetItemDefaultFocus() end 
 
@@ -1760,35 +1762,35 @@ function()
 
             local dist = getDistanceBetweenCoords3d(pX, pY, pZ, point.X, point.Y, point.Z)
 
-            imgui.Text(u8("Информация о точке №" .. state.selectedPointIndex)); 
+            imgui.Text(u8("Г€Г­ГґГ®Г°Г¬Г Г¶ГЁГї Г® ГІГ®Г·ГЄГҐ В№" .. state.selectedPointIndex)); 
 
             imgui.Separator(); 
 
-            imgui.Text(u8(string.format("Расстояние: %.f метров", dist))); 
+            imgui.Text(u8(string.format("ГђГ Г±Г±ГІГ®ГїГ­ГЁГҐ: %.f Г¬ГҐГІГ°Г®Гў", dist))); 
 
             imgui.Separator()
 
-            if imgui.Button(u8"Поставить метку", imgui.ImVec2(290, 30)) then 
+            if imgui.Button(u8"ГЏГ®Г±ГІГ ГўГЁГІГј Г¬ГҐГІГЄГі", imgui.ImVec2(290, 30)) then 
 
                 placeWaypoint(point.X, point.Y, point.Z); 
 
-                sampAddChatMessage(string.format("[MapKlad]: Установлена метка на точку №%d.", state.selectedPointIndex), -1) 
+                sampAddChatMessage(string.format("[MapKlad]: Г“Г±ГІГ Г­Г®ГўГ«ГҐГ­Г  Г¬ГҐГІГЄГ  Г­Г  ГІГ®Г·ГЄГі В№%d.", state.selectedPointIndex), -1) 
 
             end
 
-            if imgui.Button(u8"Удалить точку", imgui.ImVec2(290, 30)) then 
+            if imgui.Button(u8"Г“Г¤Г Г«ГЁГІГј ГІГ®Г·ГЄГі", imgui.ImVec2(290, 30)) then 
 
                 table.remove(state.points, state.selectedPointIndex); 
 
                 state.selectedPointIndex = -1; 
 
-                sampAddChatMessage("[MapKlad]: Точка удалена из списка.", -1); 
+                sampAddChatMessage("[MapKlad]: Г’Г®Г·ГЄГ  ГіГ¤Г Г«ГҐГ­Г  ГЁГ§ Г±ГЇГЁГ±ГЄГ .", -1); 
 
                 reloadPointsState() 
 
             end
 
-            if imgui.Button(u8"Добавить в черный список", imgui.ImVec2(290, 30)) then 
+            if imgui.Button(u8"Г„Г®ГЎГ ГўГЁГІГј Гў Г·ГҐГ°Г­Г»Г© Г±ГЇГЁГ±Г®ГЄ", imgui.ImVec2(290, 30)) then 
 
                 table.insert(state.blacklist, point); 
 
@@ -1796,7 +1798,7 @@ function()
 
                 state.selectedPointIndex = -1; 
 
-                sampAddChatMessage("[MapKlad]: Точка добавлена в черный список.", -1); 
+                sampAddChatMessage("[MapKlad]: Г’Г®Г·ГЄГ  Г¤Г®ГЎГ ГўГ«ГҐГ­Г  Гў Г·ГҐГ°Г­Г»Г© Г±ГЇГЁГ±Г®ГЄ.", -1); 
 
                 reloadPointsState() 
 
@@ -1804,7 +1806,7 @@ function()
 
         else 
 
-            imgui.Text(u8"Выберите точку из списка слева") 
+            imgui.Text(u8"Г‚Г»ГЎГҐГ°ГЁГІГҐ ГІГ®Г·ГЄГі ГЁГ§ Г±ГЇГЁГ±ГЄГ  Г±Г«ГҐГўГ ") 
 
         end
 
@@ -1988,7 +1990,7 @@ if arizona_events_ok then
 
                 state.pointsInZoneCount = 0; 
 
-                sampAddChatMessage("{00FF00}[MapKlad]: {FFFFFF}Клад выкопан, зона удалена.", -1) 
+                sampAddChatMessage("{00FF00}[MapKlad]: {FFFFFF}ГЉГ«Г Г¤ ГўГ»ГЄГ®ГЇГ Г­, Г§Г®Г­Г  ГіГ¤Г Г«ГҐГ­Г .", -1) 
 
             end
 
@@ -1998,7 +2000,7 @@ if arizona_events_ok then
 
 
 
-else lua_thread.create(function() wait(5000); sampAddChatMessage("{FFFF00}[MapKlad]: {FFFFFF}arizona-events не найден. Некоторые функции могут не работать.", -1) end)
+else lua_thread.create(function() wait(5000); sampAddChatMessage("{FFFF00}[MapKlad]: {FFFFFF}arizona-events Г­ГҐ Г­Г Г©Г¤ГҐГ­. ГЌГҐГЄГ®ГІГ®Г°Г»ГҐ ГґГіГ­ГЄГ¶ГЁГЁ Г¬Г®ГЈГіГІ Г­ГҐ Г°Г ГЎГ®ГІГ ГІГј.", -1) end)
 
 end
 
@@ -2010,7 +2012,7 @@ function sampev.onCreateGangZone(zoneId, squareStart, squareEnd, color)
 
         state.zoneActive = true; state.currentZoneCoords = {left = squareStart.x, up = squareStart.y, right = squareEnd.x, down = squareEnd.y}
 
-        sampAddChatMessage("{00FF00}[MapKlad]: {FFFFFF}Зона клада обнаружена!", -1); reloadPointsState(); calculatePointsInZone()
+        sampAddChatMessage("{00FF00}[MapKlad]: {FFFFFF}Г‡Г®Г­Г  ГЄГ«Г Г¤Г  Г®ГЎГ­Г Г°ГіГ¦ГҐГ­Г !", -1); reloadPointsState(); calculatePointsInZone()
 
         if settings.removeFlickerZone[0] then lua_thread.create(function() wait(2000); if state.zoneActive then removeGangZone(1023) end end) end
 
@@ -2024,7 +2026,7 @@ end
 
 function sampev.onServerMessage(color, text)
 
-    local name = tostring(text or ""):match("^Вы успешно достали из клада%s+(.+)$")
+    local name = tostring(text or ""):match("^Г‚Г» ГіГ±ГЇГҐГёГ­Г® Г¤Г®Г±ГІГ Г«ГЁ ГЁГ§ ГЄГ«Г Г¤Г %s+(.+)$")
 
     if name then
 
@@ -2098,7 +2100,7 @@ end
 
 --[[---------------------------------------------------------------------------------------
 
-                                        ГЛАВНЫЙ ЦИКЛ И ПОТОКИ
+                                        ГѓГ‹ГЂГ‚ГЌГ›Г‰ Г–Г€ГЉГ‹ Г€ ГЏГЋГ’ГЋГЉГ€
 
 -----------------------------------------------------------------------------------------]]
 
@@ -2116,7 +2118,7 @@ end
 
 
 
--- Рисуем "Красивые" маркеры (круги)
+-- ГђГЁГ±ГіГҐГ¬ "ГЉГ°Г Г±ГЁГўГ»ГҐ" Г¬Г Г°ГЄГҐГ°Г» (ГЄГ°ГіГЈГЁ)
 
 function renderCustom3DMarkers()
 
@@ -2160,7 +2162,7 @@ end
 
 
 
--- Управление "Лёгкими" маркерами (createUser3dMarker)
+-- Г“ГЇГ°Г ГўГ«ГҐГ­ГЁГҐ "Г‹ВёГЈГЄГЁГ¬ГЁ" Г¬Г Г°ГЄГҐГ°Г Г¬ГЁ (createUser3dMarker)
 
 function manageLightweightMarkers()
 
@@ -2254,13 +2256,15 @@ function main()
 
     loadScriptData()
 
+    state.lastKnownSampNick = getSampNicknameSafe() or state.lastKnownSampNick
+
     checkVersionAsync()
 
     checkLicense()
 
     t_load_logs()
 
-    sampAddChatMessage("{00FF00}[MapKlad]: {FFFFFF}Скрипт загружен! Активация: {00FF00}/mapk", -1)
+    sampAddChatMessage("{00FF00}[MapKlad]: {FFFFFF}Г‘ГЄГ°ГЁГЇГІ Г§Г ГЈГ°ГіГ¦ГҐГ­! ГЂГЄГІГЁГўГ Г¶ГЁГї: {00FF00}/mapk", -1)
 
 
 
@@ -2270,7 +2274,7 @@ function main()
 
             state.mainWindowState[0] = not state.mainWindowState[0]
 
-        else sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}Меню недоступно в данном состоянии.", -1) end
+        else sampAddChatMessage("{FF4500}[MapKlad]: {FFFFFF}ГЊГҐГ­Гѕ Г­ГҐГ¤Г®Г±ГІГіГЇГ­Г® Гў Г¤Г Г­Г­Г®Г¬ Г±Г®Г±ГІГ®ГїГ­ГЁГЁ.", -1) end
 
     end)
 
@@ -2296,7 +2300,7 @@ function main()
 
         end
 
-        -- Завершение сессии клада, если окно не переоткрыли за 2 сек
+        -- Г‡Г ГўГҐГ°ГёГҐГ­ГЁГҐ Г±ГҐГ±Г±ГЁГЁ ГЄГ«Г Г¤Г , ГҐГ±Г«ГЁ Г®ГЄГ­Г® Г­ГҐ ГЇГҐГ°ГҐГ®ГІГЄГ°Г»Г«ГЁ Г§Г  2 Г±ГҐГЄ
 
         if state.t_waitingReopen and (os.clock() - state.t_lastActionTime) > 4.0 then
 
@@ -2306,13 +2310,13 @@ function main()
 
                     t_finish_session()
 
-                    t_chat("Клад выкопан полностью")
+                    t_chat("ГЉГ«Г Г¤ ГўГ»ГЄГ®ГЇГ Г­ ГЇГ®Г«Г­Г®Г±ГІГјГѕ")
 
                     state.t_digSucceeded = false
 
                 else
 
-                    -- закрыли без успешной раскопки — не считаем клад
+                    -- Г§Г ГЄГ°Г»Г«ГЁ ГЎГҐГ§ ГіГ±ГЇГҐГёГ­Г®Г© Г°Г Г±ГЄГ®ГЇГЄГЁ В— Г­ГҐ Г±Г·ГЁГІГ ГҐГ¬ ГЄГ«Г Г¤
 
                     state.t_sessionActive = false
 
@@ -2370,8 +2374,16 @@ function getSampNicknameSafe()
 
     local ok3, name = pcall(samp.getPlayerNickname, id)
 
-    if not ok3 then return nil end
+    if not ok3 or not name or name == '' then
+        return state.lastKnownSampNick
+    end
 
-    return name
+    if type(name) == 'string' then
+        name = name:gsub('%s+', ' '):gsub('^%s+', ''):gsub('%s+$', '')
+    end
+
+    state.lastKnownSampNick = name
+
+    return state.lastKnownSampNick
 
 end

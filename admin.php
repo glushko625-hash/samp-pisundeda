@@ -307,20 +307,24 @@ if (isset($_SESSION['flash_message'])) {
                         <tr>
                             <th style="width: 20%;">Пользователь</th>
                             <th style="width: 25%;">HWID</th>
-                            <th style="width: 25%;">Подписка до</th>
-                            <th style=\"width: 20%;\">Ник в игре</th>
-        <th style="width: 30%;">Действия</th>
+                            <th style="width: 20%;">Подписка до</th>
+                            <th style="width: 20%;">Ник в игре</th>
+                            <th style="width: 15%;">Действия</th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php $users = getUsers(); ?>
                         <?php if (empty($users)): ?>
-                            <tr><td colspan="4" style="text-align: center;">Пользователи не найдены.</td></tr>
+                            <tr><td colspan="5" style="text-align: center;">Пользователи не найдены.</td></tr>
                         <?php else: ?>
                             <?php foreach ($users as $hwid => $data):
                                 $is_expired = ($data['expires'] !== "never" && $data['expires'] < time());
                                 $expires_text = $data['expires'] === "never" ? "Навсегда" : date('d.m.Y H:i', $data['expires']);
                                 $type = $data['type'] ?? 'full';
+                                $last_samp_nick = trim((string)($data['last_samp_nick'] ?? ''));
+                                $last_seen_at = isset($data['last_seen']) && is_numeric($data['last_seen'])
+                                    ? date('d.m.Y H:i', (int)$data['last_seen'])
+                                    : null;
                             ?>
                                 <tr class="<?= $is_expired ? 'expired' : '' ?>">
                                     <td>
@@ -329,6 +333,12 @@ if (isset($_SESSION['flash_message'])) {
                                     </td>
                                     <td class="hwid-cell" onclick="copyToClipboard('<?= htmlspecialchars($hwid) ?>')" title="Нажмите, чтобы скопировать"><?= htmlspecialchars($hwid) ?></td>
                                     <td><?= $expires_text ?></td>
+                                    <td>
+                                        <?= $last_samp_nick !== '' ? htmlspecialchars($last_samp_nick) : '—' ?>
+                                        <?php if ($last_seen_at): ?>
+                                            <br><small style="opacity:0.7;">Последний вход: <?= $last_seen_at ?></small>
+                                        <?php endif; ?>
+                                    </td>
                                     <td>
                                         <div class="action-buttons">
                                             <button class="btn action-btn" onclick="openRenewModal('<?= htmlspecialchars($hwid) ?>', '<?= htmlspecialchars($data['nickname']) ?>')" title="Продлить"><i class="fa-solid fa-clock-rotate-left"></i></button>
