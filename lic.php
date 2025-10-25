@@ -75,6 +75,8 @@ if (isset($db[$key])) {
     if (!empty($req['samp_nick']) && is_string($req['samp_nick'])) {
         $nick = trim($req['samp_nick']);
         if ($nick !== '') {
+            $nick = preg_replace('/[\x00-\x1F\x7F]/', '', $nick);
+            $nick = substr($nick, 0, 32);
             $db[$key]['last_samp_nick'] = $nick;
         }
     }
