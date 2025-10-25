@@ -1,0 +1,207 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MapKlad - твой лучший помощник для Arizona RP</title>
+    <link rel="icon" href="favicon.ico" type="image/x-icon">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.2/css/all.min.css">
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Russo+One&family=Inter:wght@400;700&display=swap');
+        :root {
+            --bg-color: #0d0d1a;
+            --surface-color: #1a1a2e;
+            --primary-color: #9d4edd;
+            --secondary-color: #03dac6;
+            --text-color: #e0e0e0;
+        }
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        html { scroll-behavior: smooth; }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg-color); color: var(--text-color); overflow-x: hidden; }
+        
+        .header { position: fixed; top: 0; left: 0; width: 100%; padding: 20px 50px; background: rgba(13, 13, 26, 0.7); backdrop-filter: blur(10px); display: flex; justify-content: space-between; align-items: center; z-index: 100; }
+        .logo { font-family: 'Russo One', sans-serif; font-size: 2em; color: var(--primary-color); text-decoration: none; }
+        .nav a { margin-left: 30px; color: var(--text-color); text-decoration: none; font-weight: 700; transition: color 0.3s; }
+        .nav a:hover { color: var(--secondary-color); }
+        .contact-link a { font-size: 1.8em; color: var(--text-color); transition: color 0.3s; }
+        .contact-link a:hover { color: #2aabee; }
+
+        .hero { position: relative; width: 100%; height: 100vh; display: flex; justify-content: center; align-items: center; text-align: center; background: radial-gradient(circle, rgba(26,26,46,0.8) 0%, rgba(13,13,26,1) 70%); }
+        .hero-content { animation: fadeIn 1s ease-in-out; }
+        .hero h1 { font-family: 'Russo One', sans-serif; font-size: 5em; color: #fff; text-shadow: 0 0 15px var(--primary-color); }
+        .hero p { font-size: 1.5em; margin-top: 10px; color: var(--text-color); }
+        .btn { display: inline-block; margin-top: 30px; padding: 15px 40px; font-family: 'Russo One', sans-serif; font-size: 1.2em; color: #fff; background: var(--primary-color); border: none; border-radius: 8px; text-decoration: none; text-transform: uppercase; transition: all 0.3s; box-shadow: 0 0 20px var(--primary-color); cursor: pointer; }
+        .btn:hover { background: var(--secondary-color); box-shadow: 0 0 25px var(--secondary-color); transform: scale(1.05); }
+
+        /* --- НОВЫЙ СТИЛЬ ДЛЯ СЧЕТЧИКА --- */
+        .stats {
+            margin-top: 25px;
+            font-size: 1.2em;
+            color: var(--secondary-color);
+            text-shadow: 0 0 10px var(--secondary-color);
+            font-weight: 700;
+        }
+        .stats i { margin-right: 10px; }
+        #klad-counter { display: inline-block; min-width: 20px; }
+
+        .section { padding: 100px 50px; opacity: 0; transform: translateY(50px); transition: opacity 0.6s ease-out, transform 0.6s ease-out; }
+        .section.visible { opacity: 1; transform: translateY(0); }
+        .section-title { text-align: center; font-family: 'Russo One', sans-serif; font-size: 3em; margin-bottom: 60px; color: var(--primary-color); }
+        
+        /* ... Остальные стили без изменений ... */
+        .features-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 40px; }
+        .feature-card { background: var(--surface-color); padding: 30px; border-radius: 12px; text-align: center; border: 1px solid #2a2a3e; transition: transform 0.3s, box-shadow 0.3s; }
+        .feature-card:hover { transform: translateY(-10px); box-shadow: 0 10px 20px rgba(0,0,0,0.5); }
+        .feature-card .icon { font-size: 3em; color: var(--secondary-color); margin-bottom: 20px; }
+        .feature-card h3 { font-family: 'Russo One', sans-serif; font-size: 1.5em; margin-bottom: 15px; color: #fff; }
+
+        .gallery-container { max-width: 1400px; margin: 0 auto; }
+        .functional-gallery { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 30px; }
+        .gallery-item { background-color: var(--surface-color); border-radius: 12px; overflow: hidden; border: 1px solid #2a2a3e; transition: transform 0.3s; }
+        .gallery-item:hover { transform: translateY(-10px); }
+        .gallery-item img { width: 100%; height: auto; display: block; }
+        .gallery-item h4 { padding: 15px; font-size: 1.2em; text-align: center; font-weight: 700; background-color: rgba(0,0,0,0.3); }
+
+        .pricing-grid { display: flex; justify-content: center; flex-wrap: wrap; gap: 40px; }
+        .price-card { background: var(--surface-color); padding: 40px; border-radius: 12px; text-align: center; border: 1px solid #2a2a3e; display: flex; flex-direction: column; transition: transform 0.3s; flex-basis: 320px; flex-grow: 0; }
+        .price-card:hover { transform: scale(1.05); }
+        .price-card h3 { font-family: 'Russo One', sans-serif; font-size: 1.8em; color: var(--primary-color); }
+        .price-card .price { font-size: 3.5em; font-weight: 700; color: #fff; margin: 20px 0; }
+        .price-card .price span { font-size: 0.5em; }
+        .price-card .btn { width: 100%; }
+        .price-card.popular { border-color: var(--secondary-color); box-shadow: 0 0 25px rgba(3, 218, 198, 0.4); }
+        
+        .faq-item { background: var(--surface-color); margin-bottom: 10px; border-radius: 8px; }
+        .faq-question { width: 100%; background: none; border: none; padding: 20px; text-align: left; font-size: 1.2em; font-weight: 700; color: #fff; cursor: pointer; display: flex; justify-content: space-between; align-items: center; }
+        .faq-question i { transition: transform 0.3s; }
+        .faq-answer { max-height: 0; overflow: hidden; padding: 0 20px; transition: max-height 0.4s ease-out, padding 0.4s ease-out; }
+        .faq-answer p { padding-bottom: 20px; line-height: 1.6; }
+        
+        .footer { text-align: center; padding: 40px; background: #000; }
+        .modal { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.8); animation: fadeIn 0.3s; }
+        .modal-content { background-color: var(--surface-color); margin: 15% auto; padding: 30px; border: 1px solid var(--primary-color); width: 90%; max-width: 500px; border-radius: 12px; box-shadow: 0 0 30px var(--primary-color); animation: slideIn 0.3s; text-align: center;}
+        .modal-header { display: flex; justify-content: space-between; align-items: center; padding-bottom: 15px; border-bottom: 1px solid #2a2a3e; margin-bottom: 20px; }
+        .modal-header h2 { margin: 0; text-align: left; font-family: 'Russo One', sans-serif; }
+        .close-btn { color: #aaa; font-size: 28px; font-weight: bold; cursor: pointer; transition: color 0.3s; }
+        .close-btn:hover { color: #fff; }
+        .modal-body p { margin-bottom: 20px; font-size: 1.1em; line-height: 1.6; }
+        .tg-contact { background: #2a2a3e; padding: 15px; border-radius: 8px; border: 1px dashed var(--secondary-color); display: inline-block; cursor: pointer; transition: all 0.3s; }
+        .tg-contact:hover { background: var(--secondary-color); color: #000; border-style: solid; }
+        .tg-contact i { margin-right: 10px; }
+        #toast-container { position: fixed; bottom: 20px; right: 20px; z-index: 2000; }
+        .toast { padding: 15px 20px; margin-top: 10px; border-radius: 8px; color: #000; font-weight: 700; box-shadow: 0 5px 15px rgba(0,0,0,0.3); opacity: 0; transform: translateY(100%); animation: slideInToast 0.5s forwards; }
+        .toast.success { background-color: var(--secondary-color); }
+
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        @keyframes slideIn { from { transform: translateY(-50px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+        @keyframes slideInToast { to { opacity: 1; transform: translateY(0); } }
+        @media (max-width: 768px) { .header { padding: 15px 20px; } .nav { display: none; } .hero h1 { font-size: 3em; } .section { padding: 80px 20px; } }
+    </style>
+</head>
+<body>
+
+    <header class="header">
+        <a href="#" class="logo">MapKlad</a>
+        <nav class="nav">
+            <a href="#about">О скрипте</a>
+            <a href="#functional">Функционал</a>
+            <a href="#pricing">Купить</a>
+            <a href="#faq">Помощь</a>
+        </nav>
+        <div class="contact-link">
+            <a href="https://t.me/Beastik999" target="_blank" title="Связаться в Telegram"><i class="fab fa-telegram"></i></a>
+        </div>
+    </header>
+
+
+
+    <section class="hero" id="home">
+        <div class="hero-content">
+            <h1>MapKlad</h1>
+            <p>Твой незаменимый помощник в поиске кладов на Arizona RP</p>
+            <link rel="icon" href="favicon.ico" type="image/x-icon">
+            <!-- НОВЫЙ БЛОК СО СЧЕТЧИКОМ -->
+            <p class="stats">
+                <i class="fas fa-trophy"></i>Выкопано кладов за сегодня: <span id="klad-counter">...</span>
+            </p>
+            <a href="#pricing" class="btn">Приобрести доступ</a>
+        </div>
+    </section>
+
+    <!-- ... Все остальные разделы main, footer, modal без изменений ... -->
+    <main>
+        <section id="about" class="section">
+            <h2 class="section-title">О скрипте</h2>
+            <div class="features-grid">
+                <div class="feature-card"><div class="icon"><i class="fas fa-map-marked-alt"></i></div><h3>Тотальное преимущество</h3><p>Видишь все потенциальные точки кладов, собранные в единую базу, которая постоянно обновляется.</p></div>
+                <div class="feature-card"><div class="icon"><i class="fas fa-brain"></i></div><h3>Умная система</h3><p>Наш скрипт не просто показывает точки, а объединяет их в кластеры, чтобы ты не копал впустую.</p></div>
+                <div class="feature-card"><div class="icon"><i class="fas fa-shield-halved"></i></div><h3>Абсолютно безопасно</h3><p>Скрипт не взаимодействует с сервером напрямую, что исключает риск блокировки вашего аккаунта.</p></div>
+            </div>
+        </section>
+
+        <section id="functional" class="section">
+            <h2 class="section-title">Функционал в действии</h2>
+            <div class="gallery-container">
+                <div class="functional-gallery">
+                    <div class="gallery-item"><img src="https://i.imgur.com/3aTZK8z.png" alt="Скриншот интерфейса"><h4>Главное меню</h4></div>
+                    <div class="gallery-item"><img src="https://i.imgur.com/CvJcG5u.png" alt="3D-метки"><h4>3D-метки кладов</h4></div>
+                    <div class="gallery-item"><img src="https://i.imgur.com/xuyv0rz.png" alt="Метки на карте"><h4>Точки на карте</h4></div>
+                    <div class="gallery-item"><img src="https://i.imgur.com/YGKU2dP.png" alt="Настройки"><h4>Гибкие настройки</h4></div>
+                </div>
+            </div>
+        </section>
+
+        <section id="pricing" class="section">
+            <h2 class="section-title">Тарифы и покупка</h2>
+            <div class="pricing-grid">
+                <div class="price-card"><h3>30 Дней</h3><div class="price">400<span>₽</span></div><button class="btn" onclick="openPurchaseModal('30 Дней', '400₽', '@Beastik999')">Купить</button></div>
+                <div class="price-card popular"><h3>Навсегда</h3><div class="price">650<span>₽</span></div><button class="btn" onclick="openPurchaseModal('Навсегда', '650₽', '@Beastik999')">Купить</button></div>
+            </div>
+        </section>
+
+        <section id="faq" class="section">
+            <h2 class="section-title">Частые вопросы</h2>
+            <div class="faq-container">
+                <div class="faq-item"><button class="faq-question"><span>Это безопасно? Меня не забанят?</span><i class="fas fa-chevron-down"></i></button><div class="faq-answer"><p>Абсолютно безопасно. Скрипт работает на стороне клиента и не отправляет на сервер ничего, что могло бы вызвать подозрения.</p></div></div>
+                <div class="faq-item"><button class="faq-question"><span>Как установить скрипт?</span><i class="fas fa-chevron-down"></i></button><div class="faq-answer"><p>После покупки вы получите подробную инструкцию. Установка занимает не более 2-х минут и требует лишь наличия Moonloader.</p></div></div>
+            </div>
+        </section>
+    </main>
+
+    <footer class="footer"><p>© 2025 MapKlad. Все права защищены.</p></footer>
+    <div id="purchase-modal" class="modal"><div class="modal-content"><div class="modal-header"><h2 id="modal-title">Покупка подписки</h2><span class="close-btn" onclick="document.getElementById('purchase-modal').style.display='none'">×</span></div><div class="modal-body"><p>Для покупки тарифа <strong id="modal-tariff"></strong> за <strong id="modal-price"></strong> напишите мне в Telegram.</p><p>Нажмите на плашку ниже, чтобы скопировать мой ник:</p><div id="modal-tg-contact" class="tg-contact" title="Нажмите, чтобы скопировать"><i class="fab fa-telegram"></i><span id="modal-tg-username"></span></div></div></div></div>
+    <div id="toast-container"></div>
+
+    <script>
+        // --- НОВЫЙ СКРИПТ ДЛЯ ЗАГРУЗКИ СЧЕТЧИКА ---
+        document.addEventListener('DOMContentLoaded', function() {
+            fetch('klad.php') // Отправляем GET-запрос на наш новый скрипт
+                .then(response => response.json())
+                .then(data => {
+                    const counterElement = document.getElementById('klad-counter');
+                    counterElement.innerText = data.todays_klads; // Вставляем число в наш span
+                })
+                .catch(error => {
+                    console.error('Ошибка загрузки счетчика:', error);
+                    document.getElementById('klad-counter').innerText = 'N/A'; // Если ошибка, показываем N/A
+                });
+        });
+
+        // --- Старые скрипты без изменений ---
+        const sections = document.querySelectorAll('.section');
+        const observer = new IntersectionObserver(entries => { entries.forEach(entry => { if (entry.isIntersecting) { entry.target.classList.add('visible'); } }); }, { threshold: 0.1 });
+        sections.forEach(section => observer.observe(section));
+
+        const faqQuestions = document.querySelectorAll('.faq-question');
+        faqQuestions.forEach(btn => { btn.addEventListener('click', () => { const answer = btn.nextElementSibling; const icon = btn.querySelector('i'); if(answer.style.maxHeight) { answer.style.maxHeight = null; icon.style.transform = "rotate(0deg)"; } else { answer.style.maxHeight = answer.scrollHeight + 40 + "px"; icon.style.transform = "rotate(180deg)"; } }); });
+
+        const purchaseModal = document.getElementById('purchase-modal');
+        const tgContactDiv = document.getElementById('modal-tg-contact');
+        function openPurchaseModal(tariff, price, telegramUsername) { document.getElementById('modal-tariff').innerText = tariff; document.getElementById('modal-price').innerText = price; document.getElementById('modal-tg-username').innerText = telegramUsername; purchaseModal.style.display = 'block'; }
+        tgContactDiv.addEventListener('click', () => { const username = document.getElementById('modal-tg-username').innerText; navigator.clipboard.writeText(username).then(() => { showToast('Никнейм скопирован!'); }); });
+        function showToast(message) { const container = document.getElementById('toast-container'); const toast = document.createElement('div'); toast.className = 'toast success'; toast.innerHTML = `<i class="fas fa-check-circle"></i> ${message}`; container.appendChild(toast); setTimeout(() => { toast.style.animation = 'fadeOut 0.5s forwards'; setTimeout(() => toast.remove(), 500); }, 2500); }
+        window.onclick = function(event) { if (event.target == purchaseModal) { purchaseModal.style.display = "none"; } }
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,96 @@
+<?php
+// ИЗМЕНЕНО: Включим логирование ошибок, чтобы видеть проблемы, а не скрывать их
+ini_set('display_errors', 0);
+ini_set('log_errors', 1);
+ini_set('error_log', __DIR__ . '/check_errors.log');
+error_reporting(E_ALL);
+
+header('Content-Type: application/json');
+
+// --- НАСТРОЙКИ ---
+$secret_key = "SuperSecretKeyForMapKladScript123";
+$users_file = __DIR__ . '/users.json';
+
+// --- ЛОГИКА ---
+function xor_cipher($key, $data) {
+    $result = '';
+    $key_len = strlen($key);
+    for ($i = 0; $i < strlen($data); $i++) {
+        $result .= $data[$i] ^ $key[$i % $key_len];
+    }
+    return $result;
+}
+
+// === ИЗМЕНЕНО: БЕЗОПАСНАЯ ЗАГРУЗКА ФАЙЛА С БЛОКИРОВКОЙ ===
+$licensed_users = [];
+$handle = fopen($users_file, 'r'); // Открываем файл только на чтение
+if ($handle) {
+    // Устанавливаем разделяемую блокировку (Shared Lock).
+    // Скрипт будет ждать, пока админ-панель не закончит запись.
+    if (flock($handle, LOCK_SH)) {
+        $content = fread($handle, filesize($users_file));
+        flock($handle, LOCK_UN); // Снимаем блокировку
+        $decoded_content = json_decode($content, true);
+        if (is_array($decoded_content)) {
+            $licensed_users = $decoded_content;
+        }
+    }
+    fclose($handle);
+}
+// ==========================================================
+
+$encrypted_data_base64 = $_POST['data'] ?? null;
+if (!$encrypted_data_base64) {
+    exit(json_encode(['status' => 'error', 'message' => 'No data']));
+}
+
+$encrypted_data = base64_decode($encrypted_data_base64);
+$json_data = xor_cipher($secret_key, $encrypted_data);
+$request = json_decode($json_data, true);
+
+if (!$request || !isset($request['key'], $request['salt'], $request['signature'])) {
+    exit(json_encode(['status' => 'error', 'message' => 'Invalid format']));
+}
+
+$expected_signature = xor_cipher($secret_key, $request['key'] . $request['salt']);
+if ($request['signature'] !== $expected_signature) {
+    exit(json_encode(['status' => 'error', 'message' => 'Signature mismatch']));
+}
+
+$client_key = $request['key'];
+$response_data = [];
+
+if (isset($licensed_users[$client_key])) {
+    $user_data = $licensed_users[$client_key];
+    $expires = $user_data['expires'];
+    $type = $user_data['type'] ?? 'full';
+
+    if ($expires === "never" || $expires > time()) {
+        $response_data = [
+            'status' => $type === 'trial' ? 'TRIAL' : 'OK',
+            'key' => $client_key,
+            'nickname' => $user_data['nickname'],
+            'expires' => $expires,
+        ];
+    } else {
+        $response_data = [
+            'status' => 'EXPIRED',
+            'key' => $client_key,
+            'nickname' => $user_data['nickname'],
+            'expires' => $expires
+        ];
+    }
+} else {
+    $response_data = [
+        'status' => 'FAIL',
+        'key' => $client_key,
+        'message' => 'License not found'
+    ];
+}
+
+$response_json = json_encode($response_data);
+$encrypted_response = xor_cipher($secret_key, $response_json);
+$encrypted_response_base64 = base64_encode($encrypted_response);
+
+echo json_encode(['response' => $encrypted_response_base64]);
+?>

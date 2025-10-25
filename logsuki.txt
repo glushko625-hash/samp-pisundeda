@@ -1,0 +1,4 @@
+2025-08-03T23:34:05+03:00 UPDATE: 
+2025-08-03T23:34:06+03:00 UPDATE: 
+2025-08-03T23:34:17+03:00 UPDATE: {"update_id":202539341,
+"message":{"message_id":4,"from":{"id":8106570530,"is_bot":false,"first_name":"\u0410\u043d\u0434\u0440\u0435\u0439","username":"Beastik999","language_code":"ru"},"chat":{"id":8106570530,"first_name":"\u0410\u043d\u0434\u0440\u0435\u0439","username":"Beastik999","type":"private"},"date":1754253257,"text":"fdfs"}}
